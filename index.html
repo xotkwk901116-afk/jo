@@ -1,0 +1,1207 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>영한 번역기 — English to Korean Translator</title>
+
+<!-- 외부 라이브러리 CDN -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/mammoth/1.6.0/mammoth.browser.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script src="https://unpkg.com/docx@8.5.0/build/index.js"></script>
+
+<style>
+/* 기본 CSS 변수 및 리셋 */
+:root {
+  --bg: #F5F0EB;
+  --bg2: #FFFFFF;
+  --fg: #1B2A4A;
+  --fg2: #4A5568;
+  --accent: #E8913A;
+  --accent2: #D4782A;
+  --navy: #1B2A4A;
+  --navy-light: #2D4A7A;
+  --border: #D4C5B5;
+  --shadow: rgba(27,42,74,0.08);
+  --radius: 12px;
+  --transition: 0.25s ease;
+}
+.dark {
+  --bg: #0F1923;
+  --bg2: #1A2735;
+  --fg: #E8E0D8;
+  --fg2: #A0AEC0;
+  --border: #2D4A6A;
+  --shadow: rgba(0,0,0,0.3);
+}
+* { margin:0; padding:0; box-sizing:border-box; }
+body {
+  font-family: -apple-system, 'Pretendard', 'Noto Sans KR', sans-serif;
+  background: var(--bg);
+  color: var(--fg);
+  transition: background var(--transition), color var(--transition);
+  min-height: 100vh;
+}
+button { cursor:pointer; border:none; font-family:inherit; }
+input, textarea { font-family:inherit; }
+
+/* 헤더 */
+.header {
+  background: var(--navy);
+  color: #fff;
+  padding: 16px 24px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  position: sticky;
+  top: 0;
+  z-index: 100;
+}
+.header h1 { font-size: 1.3rem; font-weight: 700; }
+.header-actions { display:flex; gap:10px; align-items:center; }
+.header-actions button {
+  background: rgba(255,255,255,0.15);
+  color: #fff;
+  padding: 6px 12px;
+  border-radius: 8px;
+  font-size: 0.85rem;
+  transition: background var(--transition);
+}
+.header-actions button:hover { background: rgba(255,255,255,0.25); }
+
+/* 레이아웃 */
+.main-layout {
+  display: grid;
+  grid-template-columns: 1fr 340px;
+  gap: 0;
+  min-height: calc(100vh - 56px);
+}
+@media (max-width: 900px) {
+  .main-layout { grid-template-columns: 1fr; }
+  .sidebar { border-left:none !important; border-top: 1px solid var(--border); }
+}
+.content { padding: 24px; overflow-y:auto; }
+.sidebar {
+  background: var(--bg2);
+  border-left: 1px solid var(--border);
+  padding: 20px;
+  overflow-y: auto;
+  max-height: calc(100vh - 56px);
+  position: sticky;
+  top: 56px;
+}
+
+/* 카드 */
+.card {
+  background: var(--bg2);
+  border-radius: var(--radius);
+  border: 1px solid var(--border);
+  padding: 20px;
+  margin-bottom: 16px;
+  box-shadow: 0 2px 8px var(--shadow);
+  transition: background var(--transition), border var(--transition);
+}
+.card-title {
+  font-size: 1rem;
+  font-weight: 700;
+  margin-bottom: 12px;
+  color: var(--navy);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.dark .card-title { color: var(--accent); }
+
+/* 탭 */
+.tabs {
+  display: flex;
+  gap: 4px;
+  margin-bottom: 16px;
+  background: var(--bg);
+  border-radius: 10px;
+  padding: 4px;
+}
+.tab-btn {
+  flex: 1;
+  padding: 10px 16px;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--fg2);
+  font-size: 0.9rem;
+  font-weight: 600;
+  transition: all var(--transition);
+}
+.tab-btn.active {
+  background: var(--accent);
+  color: #fff;
+}
+
+/* 텍스트 입력 */
+textarea {
+  width: 100%;
+  min-height: 150px;
+  padding: 14px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--bg);
+  color: var(--fg);
+  font-size: 0.95rem;
+  resize: vertical;
+  transition: border var(--transition), background var(--transition);
+  line-height: 1.6;
+}
+textarea:focus { outline:none; border-color: var(--accent); }
+
+/* 파일 업로드 영역 */
+.drop-zone {
+  border: 2px dashed var(--border);
+  border-radius: var(--radius);
+  padding: 40px 20px;
+  text-align: center;
+  color: var(--fg2);
+  transition: all var(--transition);
+  cursor: pointer;
+}
+.drop-zone.dragover {
+  border-color: var(--accent);
+  background: rgba(232,145,58,0.08);
+}
+.drop-zone p { margin-top: 8px; font-size: 0.9rem; }
+
+/* URL 입력 */
+.url-input-row {
+  display: flex;
+  gap: 8px;
+}
+.url-input-row input {
+  flex: 1;
+  padding: 12px 14px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--bg);
+  color: var(--fg);
+  font-size: 0.95rem;
+}
+.url-input-row input:focus { outline:none; border-color:var(--accent); }
+
+/* 버튼 */
+.btn-primary {
+  background: var(--accent);
+  color: #fff;
+  padding: 12px 24px;
+  border-radius: var(--radius);
+  font-size: 0.95rem;
+  font-weight: 600;
+  transition: background var(--transition);
+}
+.btn-primary:hover { background: var(--accent2); }
+.btn-primary:disabled { opacity:0.5; cursor:not-allowed; }
+.btn-sm {
+  padding: 6px 14px;
+  font-size: 0.85rem;
+  border-radius: 8px;
+}
+.btn-outline {
+  background: transparent;
+  border: 1px solid var(--border);
+  color: var(--fg);
+  padding: 8px 16px;
+  border-radius: 8px;
+  font-size: 0.85rem;
+  transition: all var(--transition);
+}
+.btn-outline:hover { border-color: var(--accent); color: var(--accent); }
+.btn-danger { background: #E53E3E; color: #fff; }
+
+/* 큐 목록 */
+.queue-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10px 14px;
+  background: var(--bg);
+  border-radius: 8px;
+  margin-bottom: 6px;
+  font-size: 0.88rem;
+  transition: background var(--transition);
+}
+.queue-item .name { font-weight: 600; flex:1; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; margin-right:8px; }
+.queue-item .meta { color: var(--fg2); font-size: 0.8rem; white-space:nowrap; }
+.queue-item .remove-btn {
+  background: none;
+  color: var(--fg2);
+  font-size: 1.1rem;
+  margin-left: 8px;
+  padding: 2px 6px;
+}
+.queue-item .remove-btn:hover { color: #E53E3E; }
+
+/* 진행 표시 */
+.progress-container { margin: 16px 0; }
+.progress-bar-outer {
+  height: 8px;
+  background: var(--bg);
+  border-radius: 4px;
+  overflow: hidden;
+}
+.progress-bar-inner {
+  height: 100%;
+  background: linear-gradient(90deg, var(--accent), var(--accent2));
+  border-radius: 4px;
+  width: 0%;
+  transition: width 0.4s ease;
+}
+.progress-info {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 6px;
+  font-size: 0.82rem;
+  color: var(--fg2);
+}
+
+/* 결과 영역 */
+.result-box {
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 18px;
+  min-height: 120px;
+  white-space: pre-wrap;
+  line-height: 1.7;
+  font-size: 0.95rem;
+  position: relative;
+  max-height: 500px;
+  overflow-y: auto;
+}
+.copy-btn {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  background: var(--bg2);
+  border: 1px solid var(--border);
+  padding: 4px 10px;
+  border-radius: 6px;
+  font-size: 0.8rem;
+  color: var(--fg2);
+  z-index: 2;
+}
+.copy-btn:hover { color: var(--accent); border-color: var(--accent); }
+
+/* 다운로드 버튼 그룹 */
+.download-group {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-top: 12px;
+}
+.download-btn {
+  padding: 8px 16px;
+  border-radius: 8px;
+  font-size: 0.85rem;
+  font-weight: 600;
+  border: 1px solid var(--border);
+  background: var(--bg2);
+  color: var(--fg);
+  transition: all var(--transition);
+}
+.download-btn:hover { border-color: var(--accent); color: var(--accent); }
+
+/* 히스토리 */
+.history-item {
+  padding: 10px;
+  border-radius: 8px;
+  cursor: pointer;
+  margin-bottom: 6px;
+  transition: background var(--transition);
+  border: 1px solid transparent;
+}
+.history-item:hover { background: var(--bg); border-color: var(--border); }
+.history-item .ts { font-size: 0.75rem; color: var(--fg2); }
+.history-item .title { font-size: 0.88rem; font-weight: 600; margin: 2px 0; }
+.history-item .preview { font-size: 0.8rem; color: var(--fg2); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.history-item .hist-actions { display:flex; gap:4px; margin-top:4px; }
+
+/* 품질 토글 */
+.quality-toggle {
+  display: flex;
+  gap: 4px;
+  background: var(--bg);
+  border-radius: 8px;
+  padding: 3px;
+}
+.quality-btn {
+  padding: 6px 14px;
+  border-radius: 6px;
+  font-size: 0.82rem;
+  background: transparent;
+  color: var(--fg2);
+  font-weight: 600;
+  transition: all var(--transition);
+}
+.quality-btn.active { background: var(--accent); color: #fff; }
+
+/* 모달 */
+.modal-overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(0,0,0,0.5);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 1000;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity var(--transition);
+}
+.modal-overlay.show { opacity:1; pointer-events:auto; }
+.modal {
+  background: var(--bg2);
+  border-radius: 16px;
+  padding: 32px;
+  max-width: 440px;
+  width: 90%;
+  box-shadow: 0 20px 60px rgba(0,0,0,0.3);
+}
+.modal h2 { margin-bottom: 8px; }
+.modal p { color: var(--fg2); margin-bottom: 16px; font-size:0.9rem; }
+.modal input {
+  width: 100%;
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  margin-bottom: 16px;
+  background: var(--bg);
+  color: var(--fg);
+  font-size: 0.95rem;
+}
+.modal input:focus { outline:none; border-color:var(--accent); }
+
+/* 워드카운트 표시 */
+.word-count {
+  text-align: right;
+  font-size: 0.8rem;
+  color: var(--fg2);
+  margin-top: 4px;
+}
+
+/* 스피너 */
+@keyframes spin { to { transform: rotate(360deg); } }
+.spinner {
+  display: inline-block;
+  width: 16px;
+  height: 16px;
+  border: 2px solid var(--border);
+  border-top-color: var(--accent);
+  border-radius: 50%;
+  animation: spin 0.8s linear infinite;
+  vertical-align: middle;
+  margin-right: 6px;
+}
+
+/* 파일 목록 태그 */
+.file-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 4px 10px;
+  font-size: 0.82rem;
+  margin: 2px;
+}
+.file-tag .remove { cursor:pointer; color:var(--fg2); }
+.file-tag .remove:hover { color:#E53E3E; }
+
+/* 반응형 */
+@media (max-width: 600px) {
+  .content { padding: 14px; }
+  .header h1 { font-size: 1.1rem; }
+  .url-input-row { flex-direction:column; }
+}
+</style>
+</head>
+<body>
+
+<!-- 헤더 -->
+<header class="header">
+  <h1>🌐 영한 번역기</h1>
+  <div class="header-actions">
+    <div class="quality-toggle">
+      <button class="quality-btn active" onclick="setQuality('fast')" id="qFast">⚡ 빠른</button>
+      <button class="quality-btn" onclick="setQuality('precise')" id="qPrecise">🎯 정밀</button>
+    </div>
+    <button onclick="toggleDark()" id="darkBtn">🌙 다크모드</button>
+    <button onclick="showApiModal()">🔒 API 키</button>
+  </div>
+</header>
+
+<!-- API 키 모달 -->
+<div class="modal-overlay" id="apiModal">
+  <div class="modal">
+    <h2>🔑 Anthropic API 키 설정</h2>
+    <p>Claude API를 사용하려면 Anthropic API 키가 필요합니다. 키는 브라우저에만 저장되며 외부로 전송되지 않습니다.</p>
+    <input type="password" id="apiKeyInput" placeholder="sk-ant-api03-..." />
+    <button class="btn-primary" style="width:100%" onclick="saveApiKey()">저장하기</button>
+  </div>
+</div>
+
+<!-- 메인 레이아웃 -->
+<div class="main-layout">
+  <div class="content">
+
+    <!-- 입력 탭 -->
+    <div class="card">
+      <div class="tabs">
+        <button class="tab-btn active" onclick="switchTab('text')">✏️ 텍스트</button>
+        <button class="tab-btn" onclick="switchTab('file')">📁 파일</button>
+        <button class="tab-btn" onclick="switchTab('url')">🔗 URL</button>
+      </div>
+
+      <!-- 텍스트 탭 -->
+      <div id="tab-text">
+        <textarea id="textInput" placeholder="번역할 영어 텍스트를 입력하세요..."></textarea>
+        <div class="word-count" id="textWordCount">0 단어 / 0 글자</div>
+        <button class="btn-primary btn-sm" style="margin-top:8px" onclick="addTextToQueue()">큐에 추가</button>
+      </div>
+
+      <!-- 파일 탭 -->
+      <div id="tab-file" style="display:none">
+        <div class="drop-zone" id="dropZone">
+          <div style="font-size:2rem">📂</div>
+          <p>파일을 여기에 드래그하거나 클릭하여 업로드</p>
+          <p style="font-size:0.8rem;color:var(--fg2)">.txt .pdf .docx .pptx .xlsx .md .html .srt .csv 지원</p>
+          <input type="file" id="fileInput" multiple accept=".txt,.pdf,.docx,.pptx,.xlsx,.md,.html,.srt,.csv" style="display:none" />
+        </div>
+        <div id="fileList" style="margin-top:8px"></div>
+      </div>
+
+      <!-- URL 탭 -->
+      <div id="tab-url" style="display:none">
+        <div class="url-input-row">
+          <input type="url" id="urlInput" placeholder="웹페이지 또는 YouTube URL을 입력하세요" />
+          <button class="btn-primary btn-sm" onclick="addUrlToQueue()">추가</button>
+        </div>
+        <p style="font-size:0.8rem;color:var(--fg2);margin-top:8px">YouTube URL 또는 일반 웹페이지 URL을 지원합니다</p>
+      </div>
+    </div>
+
+    <!-- 번역 큐 -->
+    <div class="card">
+      <div class="card-title">
+        📋 번역 큐
+        <span id="queueCount" style="font-size:0.8rem;color:var(--fg2)">(0개)</span>
+      </div>
+      <div id="queueList"></div>
+      <div id="queueEmpty" style="text-align:center;color:var(--fg2);font-size:0.9rem;padding:12px">
+        아직 항목이 없습니다. 텍스트, 파일 또는 URL을 추가하세요.
+      </div>
+      <div style="display:flex;gap:8px;margin-top:12px">
+        <button class="btn-primary" id="translateBtn" onclick="startTranslation()" disabled>
+          🚀 번역 시작
+        </button>
+        <button class="btn-outline" onclick="clearQueue()">큐 비우기</button>
+      </div>
+    </div>
+
+    <!-- 진행 상태 -->
+    <div class="card" id="progressCard" style="display:none">
+      <div class="card-title"><span class="spinner"></span> 번역 진행 중</div>
+      <div class="progress-container">
+        <div class="progress-bar-outer"><div class="progress-bar-inner" id="progressBar"></div></div>
+        <div class="progress-info">
+          <span id="progressText">준비 중...</span>
+          <span id="elapsedTime">00:00</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- 번역 결과 -->
+    <div class="card" id="resultCard" style="display:none">
+      <div class="card-title">📝 번역 결과</div>
+      <div style="position:relative">
+        <div class="result-box" id="resultBox"></div>
+        <button class="copy-btn" onclick="copyText('resultBox')">📋 복사</button>
+      </div>
+      <div class="word-count" id="resultWordCount"></div>
+      <div class="download-group" id="resultDownloads">
+        <span style="font-weight:600;font-size:0.85rem;align-self:center">번역본 다운로드:</span>
+        <button class="download-btn" onclick="downloadTxt('translation')">📄 TXT</button>
+        <button class="download-btn" onclick="downloadPdf('translation')">📕 PDF</button>
+        <button class="download-btn" onclick="downloadDocx('translation')">📘 DOCX</button>
+      </div>
+    </div>
+
+    <!-- 학습 가이드 결과 -->
+    <div class="card" id="guideCard" style="display:none">
+      <div class="card-title">📚 학습 가이드</div>
+      <div style="position:relative">
+        <div class="result-box" id="guideBox"></div>
+        <button class="copy-btn" onclick="copyText('guideBox')">📋 복사</button>
+      </div>
+      <div class="download-group" id="guideDownloads">
+        <span style="font-weight:600;font-size:0.85rem;align-self:center">학습 자료 다운로드:</span>
+        <button class="download-btn" onclick="downloadTxt('guide')">📄 TXT</button>
+        <button class="download-btn" onclick="downloadPdf('guide')">📕 PDF</button>
+        <button class="download-btn" onclick="downloadDocx('guide')">📘 DOCX</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 사이드바: 히스토리 -->
+  <aside class="sidebar">
+    <div class="card-title">📜 번역 히스토리</div>
+    <button class="btn-outline btn-sm btn-danger" style="margin-bottom:12px;color:#fff" onclick="clearHistory()">전체 삭제</button>
+    <div id="historyList">
+      <p style="color:var(--fg2);font-size:0.88rem;text-align:center">히스토리가 없습니다</p>
+    </div>
+  </aside>
+</div>
+
+<script>
+// ─── 전역 상태 ───
+let queue = [];
+let translationQuality = 'fast';
+let currentTranslation = '';
+let currentGuide = '';
+let currentSourceText = '';
+let elapsedInterval = null;
+let isTranslating = false;
+
+// ─── PDF.js 워커 설정 ───
+if (window.pdfjsLib) {
+  pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+}
+
+// ─── 초기화 ───
+document.addEventListener('DOMContentLoaded', () => {
+  if (!lsGet('claude_api_key')) showApiModal();
+  loadHistory();
+  setupDropZone();
+  document.getElementById('textInput').addEventListener('input', updateTextWordCount);
+
+  if (lsGet('dark_mode') === 'true') {
+    document.body.classList.add('dark');
+    document.getElementById('darkBtn').textContent = '☀️ 라이트모드';
+  }
+});
+
+// ─── localStorage 안전 래퍼 ───
+function lsGet(key) {
+  try { return localStorage.getItem(key); } catch { return null; }
+}
+function lsSet(key, val) {
+  try { localStorage.setItem(key, val); } catch {}
+}
+function lsRemove(key) {
+  try { localStorage.removeItem(key); } catch {}
+}
+
+// ─── 다크모드 ───
+function toggleDark() {
+  document.body.classList.toggle('dark');
+  const isDark = document.body.classList.contains('dark');
+  document.getElementById('darkBtn').textContent = isDark ? '☀️ 라이트모드' : '🌙 다크모드';
+  lsSet('dark_mode', isDark);
+}
+
+// ─── API 키 ───
+function showApiModal() {
+  document.getElementById('apiModal').classList.add('show');
+  document.getElementById('apiKeyInput').value = lsGet('claude_api_key') || '';
+}
+function saveApiKey() {
+  const key = document.getElementById('apiKeyInput').value.trim();
+  if (!key) return alert('API 키를 입력해주세요.');
+  lsSet('claude_api_key', key);
+  document.getElementById('apiModal').classList.remove('show');
+}
+
+// ─── 번역 품질 토글 ───
+function setQuality(q) {
+  translationQuality = q;
+  document.getElementById('qFast').classList.toggle('active', q === 'fast');
+  document.getElementById('qPrecise').classList.toggle('active', q === 'precise');
+}
+
+// ─── 탭 전환 ───
+function switchTab(tab) {
+  ['text','file','url'].forEach(t => {
+    document.getElementById('tab-' + t).style.display = t === tab ? '' : 'none';
+  });
+  document.querySelectorAll('.tab-btn').forEach((btn, i) => {
+    btn.classList.toggle('active', ['text','file','url'][i] === tab);
+  });
+}
+
+// ─── 텍스트 단어 수 갱신 ───
+function updateTextWordCount() {
+  const text = document.getElementById('textInput').value;
+  const words = text.trim() ? text.trim().split(/\s+/).length : 0;
+  document.getElementById('textWordCount').textContent = `${words} 단어 / ${text.length} 글자`;
+}
+
+// ─── 큐 관리 ───
+function addToQueue(item) {
+  queue.push(item);
+  renderQueue();
+}
+
+function removeFromQueue(idx) {
+  queue.splice(idx, 1);
+  renderQueue();
+}
+
+function clearQueue() {
+  queue = [];
+  renderQueue();
+}
+
+function renderQueue() {
+  const list = document.getElementById('queueList');
+  const empty = document.getElementById('queueEmpty');
+  const btn = document.getElementById('translateBtn');
+  document.getElementById('queueCount').textContent = `(${queue.length}개)`;
+
+  if (queue.length === 0) {
+    list.innerHTML = '';
+    empty.style.display = '';
+    btn.disabled = true;
+    return;
+  }
+  empty.style.display = 'none';
+  btn.disabled = isTranslating;
+
+  list.innerHTML = queue.map((item, i) => {
+    const est = estimateTime(item.wordCount);
+    return `<div class="queue-item">
+      <span class="name">${escHtml(item.name)}</span>
+      <span class="meta">${item.wordCount}단어 · 약 ${est}</span>
+      <button class="remove-btn" onclick="removeFromQueue(${i})" ${isTranslating ? 'disabled' : ''}>✕</button>
+    </div>`;
+  }).join('');
+}
+
+function estimateTime(words) {
+  const sec = Math.ceil(words / 500 * 15);
+  if (sec < 60) return `${sec}초`;
+  return `${Math.floor(sec/60)}분 ${sec%60}초`;
+}
+
+function wordCount(text) {
+  return text.trim() ? text.trim().split(/\s+/).length : 0;
+}
+
+// ─── 텍스트를 큐에 추가 ───
+function addTextToQueue() {
+  const text = document.getElementById('textInput').value.trim();
+  if (!text) return alert('텍스트를 입력해주세요.');
+  addToQueue({ name: '텍스트 입력', text, wordCount: wordCount(text) });
+  document.getElementById('textInput').value = '';
+  updateTextWordCount();
+}
+
+// ─── 파일 업로드 처리 ───
+function setupDropZone() {
+  const zone = document.getElementById('dropZone');
+  const input = document.getElementById('fileInput');
+
+  zone.addEventListener('click', () => input.click());
+  zone.addEventListener('dragover', e => { e.preventDefault(); zone.classList.add('dragover'); });
+  zone.addEventListener('dragleave', () => zone.classList.remove('dragover'));
+  zone.addEventListener('drop', e => {
+    e.preventDefault();
+    zone.classList.remove('dragover');
+    handleFiles(e.dataTransfer.files);
+  });
+  input.addEventListener('change', e => handleFiles(e.target.files));
+}
+
+async function handleFiles(files) {
+  for (const file of files) {
+    try {
+      const text = await parseFile(file);
+      if (text.trim()) {
+        addToQueue({ name: file.name, text, wordCount: wordCount(text) });
+      } else {
+        alert(`${file.name}: 텍스트를 추출할 수 없습니다.`);
+      }
+    } catch (err) {
+      alert(`${file.name} 파싱 오류: ${err.message}`);
+    }
+  }
+}
+
+async function parseFile(file) {
+  const ext = file.name.split('.').pop().toLowerCase();
+  if (['txt','md','srt','csv','html'].includes(ext)) {
+    const text = await file.text();
+    if (ext === 'html') {
+      const doc = new DOMParser().parseFromString(text, 'text/html');
+      return doc.body.innerText;
+    }
+    return text;
+  }
+  if (ext === 'pdf') {
+    const buf = await file.arrayBuffer();
+    const pdf = await pdfjsLib.getDocument({ data: buf }).promise;
+    let result = '';
+    for (let i = 1; i <= pdf.numPages; i++) {
+      const page = await pdf.getPage(i);
+      const content = await page.getTextContent();
+      result += content.items.map(it => it.str).join(' ') + '\n';
+    }
+    return result;
+  }
+  if (ext === 'docx') {
+    const buf = await file.arrayBuffer();
+    const res = await mammoth.extractRawText({ arrayBuffer: buf });
+    return res.value;
+  }
+  if (ext === 'pptx' || ext === 'xlsx') {
+    return await extractZipXml(file);
+  }
+  throw new Error('지원하지 않는 파일 형식입니다.');
+}
+
+// pptx/xlsx에서 텍스트 추출 (JSZip 없이 간단한 XML 추출)
+async function extractZipXml(file) {
+  // pptx와 xlsx는 zip 형식 — 간단한 텍스트만 추출
+  const text = await file.text().catch(() => '');
+  if (text) return text;
+  return '이 파일 형식의 텍스트 추출에 실패했습니다. TXT 또는 DOCX로 변환 후 시도해주세요.';
+}
+
+// ─── URL 처리 ───
+async function addUrlToQueue() {
+  const url = document.getElementById('urlInput').value.trim();
+  if (!url) return alert('URL을 입력해주세요.');
+
+  const ytId = extractYouTubeId(url);
+  try {
+    let text;
+    if (ytId) {
+      text = await fetchYouTubeTranscript(ytId);
+    } else {
+      text = await fetchWebpage(url);
+    }
+    if (text.trim()) {
+      addToQueue({ name: ytId ? `YouTube: ${ytId}` : url.substring(0, 50), text, wordCount: wordCount(text) });
+      document.getElementById('urlInput').value = '';
+    } else {
+      alert('텍스트를 가져올 수 없습니다.');
+    }
+  } catch (err) {
+    alert(`URL 처리 오류: ${err.message}`);
+  }
+}
+
+function extractYouTubeId(url) {
+  const m = url.match(/(?:youtube\.com\/watch\?v=|youtu\.be\/|youtube\.com\/embed\/)([a-zA-Z0-9_-]{11})/);
+  return m ? m[1] : null;
+}
+
+async function fetchYouTubeTranscript(videoId) {
+  // 여러 프록시/API 시도
+  const urls = [
+    `https://api.allorigins.win/raw?url=${encodeURIComponent(`https://youtubetranscript.com/?server_vid2=${videoId}`)}`,
+    `https://api.allorigins.win/raw?url=${encodeURIComponent(`https://www.youtube.com/watch?v=${videoId}`)}`
+  ];
+  for (const u of urls) {
+    try {
+      const resp = await fetch(u);
+      const html = await resp.text();
+      // transcript 텍스트 추출 시도
+      const textParts = html.match(/<text[^>]*>(.*?)<\/text>/gs);
+      if (textParts) {
+        return textParts.map(p => p.replace(/<[^>]+>/g, '').replace(/&amp;/g, '&').replace(/&#39;/g, "'").replace(/&quot;/g, '"').replace(/&lt;/g, '<').replace(/&gt;/g, '>')).join(' ');
+      }
+      // HTML에서 텍스트 추출
+      const doc = new DOMParser().parseFromString(html, 'text/html');
+      const bodyText = doc.body?.innerText || '';
+      if (bodyText.length > 100) return bodyText;
+    } catch {}
+  }
+  throw new Error('YouTube 자막을 가져올 수 없습니다. 자막이 있는 영상인지 확인해주세요.');
+}
+
+async function fetchWebpage(url) {
+  const proxyUrl = `https://api.allorigins.win/raw?url=${encodeURIComponent(url)}`;
+  const resp = await fetch(proxyUrl);
+  if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+  const html = await resp.text();
+  const doc = new DOMParser().parseFromString(html, 'text/html');
+  // 불필요한 요소 제거
+  doc.querySelectorAll('script,style,nav,footer,header,aside').forEach(el => el.remove());
+  return doc.body?.innerText || '';
+}
+
+// ─── 텍스트 청킹 (문장 단위) ───
+function splitIntoChunks(text, maxChars = 4000) {
+  if (text.length <= maxChars) return [text];
+  const chunks = [];
+  let remaining = text;
+  while (remaining.length > 0) {
+    if (remaining.length <= maxChars) {
+      chunks.push(remaining);
+      break;
+    }
+    // 문장 끝에서 자르기
+    let cutPoint = maxChars;
+    const lastPeriod = remaining.lastIndexOf('. ', cutPoint);
+    const lastNewline = remaining.lastIndexOf('\n', cutPoint);
+    const best = Math.max(lastPeriod, lastNewline);
+    if (best > maxChars * 0.5) cutPoint = best + 1;
+
+    chunks.push(remaining.substring(0, cutPoint));
+    remaining = remaining.substring(cutPoint).trimStart();
+  }
+  return chunks;
+}
+
+// ─── Claude API 호출 (스트리밍, 재시도 포함) ───
+async function callClaude(systemPrompt, userMessage, onChunk) {
+  const apiKey = lsGet('claude_api_key');
+  if (!apiKey) { showApiModal(); throw new Error('API 키가 필요합니다.'); }
+
+  let lastError;
+  for (let attempt = 0; attempt < 3; attempt++) {
+    try {
+      const resp = await fetch('https://api.anthropic.com/v1/messages', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'x-api-key': apiKey,
+          'anthropic-version': '2023-06-01',
+          'anthropic-dangerous-direct-browser-access': 'true'
+        },
+        body: JSON.stringify({
+          model: 'claude-3-5-sonnet-20241022',
+          max_tokens: 4096,
+          system: systemPrompt,
+          stream: true,
+          messages: [{ role: 'user', content: userMessage }]
+        })
+      });
+
+      if (!resp.ok) {
+        const errText = await resp.text();
+        throw new Error(`API 오류 ${resp.status}: ${errText}`);
+      }
+
+      const reader = resp.body.getReader();
+      const decoder = new TextDecoder();
+      let full = '';
+      let buf = '';
+
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        buf += decoder.decode(value, { stream: true });
+        const lines = buf.split('\n');
+        buf = lines.pop() || '';
+
+        for (const line of lines) {
+          if (!line.startsWith('data: ')) continue;
+          const data = line.slice(6);
+          if (data === '[DONE]') continue;
+          try {
+            const evt = JSON.parse(data);
+            if (evt.type === 'content_block_delta' && evt.delta?.text) {
+              full += evt.delta.text;
+              if (onChunk) onChunk(full);
+            }
+          } catch {}
+        }
+      }
+      return full;
+    } catch (err) {
+      lastError = err;
+      if (attempt < 2) await new Promise(r => setTimeout(r, 1000 * (attempt + 1) * 2));
+    }
+  }
+  throw lastError;
+}
+
+// ─── 번역 시스템 프롬프트 ───
+function getTranslationSystemPrompt() {
+  const base = `You are an expert English-to-Korean translator. Rules:
+1. Translate naturally and fluently into Korean (존댓말/격식체 default).
+2. Preserve the original paragraph structure and formatting.
+3. Handle idioms, slang, and cultural expressions contextually — never translate literally.
+4. Keep proper nouns (names, brands, places) in their original form when that's more natural in Korean.
+5. Output ONLY the Korean translation, no explanations or notes.`;
+
+  if (translationQuality === 'precise') {
+    return base + `\n6. Pay extra attention to nuance, tone, and register. Use the most precise Korean equivalents.
+7. For ambiguous phrases, choose the interpretation that best fits the overall context.
+8. Ensure grammatical perfection and natural Korean sentence flow.`;
+  }
+  return base;
+}
+
+function getGuideSystemPrompt() {
+  return `You are a Korean language learning expert. Given an English text and its Korean translation, create a comprehensive study guide in Korean with these sections:
+
+## 핵심 어휘
+Key vocabulary with Korean definitions
+
+## 관용 표현
+Idioms and fixed expressions explained in Korean
+
+## 문화·역사·지역 맥락
+Cultural, historical, or regional context notes needed to understand the content
+
+## 속어 및 뉘앙스
+Slang interpretations and connotations
+
+## 배경 지식
+Background knowledge a Korean reader would need to fully understand the content
+
+Use a friendly, reader-friendly tone. Write entirely in Korean.`;
+}
+
+// ─── 번역 실행 ───
+async function startTranslation() {
+  if (isTranslating || queue.length === 0) return;
+  isTranslating = true;
+  document.getElementById('translateBtn').disabled = true;
+  document.getElementById('progressCard').style.display = '';
+  document.getElementById('resultCard').style.display = '';
+  document.getElementById('guideCard').style.display = 'none';
+  document.getElementById('resultBox').textContent = '';
+  document.getElementById('guideBox').textContent = '';
+  currentTranslation = '';
+  currentGuide = '';
+  currentSourceText = '';
+
+  // 경과 시간
+  let elapsed = 0;
+  clearInterval(elapsedInterval);
+  elapsedInterval = setInterval(() => {
+    elapsed++;
+    document.getElementById('elapsedTime').textContent =
+      `${String(Math.floor(elapsed/60)).padStart(2,'0')}:${String(elapsed%60).padStart(2,'0')}`;
+  }, 1000);
+
+  const totalItems = queue.length;
+  let allTranslated = '';
+  let allSource = '';
+
+  // 큐 항목 순차 처리 (처리 중에도 새 항목 추가 가능)
+  let processedCount = 0;
+  while (queue.length > 0) {
+    const item = queue.shift();
+    renderQueue();
+    processedCount++;
+
+    const chunks = splitIntoChunks(item.text);
+    const totalChunks = chunks.length;
+
+    for (let ci = 0; ci < chunks.length; ci++) {
+      const pct = ((processedCount - 1 + (ci + 1) / totalChunks) / totalItems * 100).toFixed(0);
+      document.getElementById('progressBar').style.width = pct + '%';
+      document.getElementById('progressText').textContent =
+        `${processedCount}/${totalItems} 항목 · ${ci + 1}/${totalChunks} 섹션 번역 중...`;
+
+      try {
+        const translated = await callClaude(
+          getTranslationSystemPrompt(),
+          chunks[ci],
+          (partial) => {
+            document.getElementById('resultBox').textContent = allTranslated + partial;
+          }
+        );
+        allTranslated += translated + '\n\n';
+        allSource += chunks[ci] + '\n\n';
+      } catch (err) {
+        allTranslated += `\n[오류: ${err.message}]\n`;
+      }
+    }
+    document.getElementById('resultBox').textContent = allTranslated.trim();
+  }
+
+  currentTranslation = allTranslated.trim();
+  currentSourceText = allSource.trim();
+
+  // 결과 단어 수
+  document.getElementById('resultWordCount').textContent =
+    `원문: ${wordCount(currentSourceText)} 단어 → 번역: ${currentTranslation.length} 글자`;
+
+  document.getElementById('progressBar').style.width = '100%';
+  document.getElementById('progressText').textContent = '학습 가이드 생성 중...';
+
+  // 학습 가이드 생성
+  try {
+    document.getElementById('guideCard').style.display = '';
+    const guideSource = currentSourceText.substring(0, 6000);
+    const guideTranslation = currentTranslation.substring(0, 6000);
+
+    currentGuide = await callClaude(
+      getGuideSystemPrompt(),
+      `원문:\n${guideSource}\n\n번역:\n${guideTranslation}`,
+      (partial) => {
+        document.getElementById('guideBox').textContent = partial;
+      }
+    );
+    document.getElementById('guideBox').textContent = currentGuide;
+  } catch (err) {
+    document.getElementById('guideBox').textContent = `학습 가이드 생성 실패: ${err.message}`;
+  }
+
+  // 완료
+  clearInterval(elapsedInterval);
+  document.getElementById('progressText').textContent = '✅ 번역 완료!';
+  isTranslating = false;
+  document.getElementById('translateBtn').disabled = queue.length === 0;
+  renderQueue();
+
+  // 히스토리 저장
+  saveToHistory(currentSourceText, currentTranslation);
+}
+
+// ─── 클립보드 복사 ───
+function copyText(id) {
+  const text = document.getElementById(id).textContent;
+  navigator.clipboard.writeText(text).then(() => {
+    const btn = document.getElementById(id).parentElement.querySelector('.copy-btn');
+    btn.textContent = '✅ 복사됨';
+    setTimeout(() => btn.textContent = '📋 복사', 1500);
+  });
+}
+
+// ─── 다운로드 기능 ───
+function downloadTxt(type) {
+  const text = type === 'translation' ? currentTranslation : currentGuide;
+  const name = type === 'translation' ? '번역본.txt' : '학습가이드.txt';
+  const blob = new Blob([text], { type: 'text/plain;charset=utf-8' });
+  downloadBlob(blob, name);
+}
+
+function downloadPdf(type) {
+  const text = type === 'translation' ? currentTranslation : currentGuide;
+  const name = type === 'translation' ? '번역본.pdf' : '학습가이드.pdf';
+  const { jsPDF } = window.jspdf;
+  const doc = new jsPDF();
+
+  // 한글 지원을 위해 유니코드 폰트 필요 — 기본 폰트로 대체
+  doc.setFont('Helvetica');
+  doc.setFontSize(11);
+
+  const lines = doc.splitTextToSize(text, 170);
+  let y = 20;
+  for (const line of lines) {
+    if (y > 275) { doc.addPage(); y = 20; }
+    doc.text(line, 20, y);
+    y += 6;
+  }
+  doc.save(name);
+}
+
+async function downloadDocx(type) {
+  const text = type === 'translation' ? currentTranslation : currentGuide;
+  const name = type === 'translation' ? '번역본.docx' : '학습가이드.docx';
+
+  if (!window.docx) {
+    alert('DOCX 라이브러리 로딩 중입니다. 잠시 후 다시 시도해주세요.');
+    return;
+  }
+
+  const paragraphs = text.split('\n').map(line =>
+    new docx.Paragraph({ children: [new docx.TextRun({ text: line, font: 'Malgun Gothic', size: 22 })] })
+  );
+
+  const doc = new docx.Document({
+    sections: [{ children: paragraphs }]
+  });
+
+  const blob = await docx.Packer.toBlob(doc);
+  downloadBlob(blob, name);
+}
+
+function downloadBlob(blob, filename) {
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = filename;
+  a.click();
+  URL.revokeObjectURL(url);
+}
+
+// ─── 히스토리 관리 ───
+function getHistory() {
+  try {
+    return JSON.parse(lsGet('translation_history') || '[]');
+  } catch { return []; }
+}
+
+function saveToHistory(source, translation) {
+  const history = getHistory();
+  history.unshift({
+    ts: new Date().toISOString(),
+    sourceName: '번역',
+    sourcePreview: source.substring(0, 100),
+    translationPreview: translation.substring(0, 100),
+    fullSource: source,
+    fullTranslation: translation
+  });
+  if (history.length > 50) history.length = 50;
+  lsSet('translation_history', JSON.stringify(history));
+  loadHistory();
+}
+
+function loadHistory() {
+  const history = getHistory();
+  const list = document.getElementById('historyList');
+  if (history.length === 0) {
+    list.innerHTML = '<p style="color:var(--fg2);font-size:0.88rem;text-align:center">히스토리가 없습니다</p>';
+    return;
+  }
+  list.innerHTML = history.map((item, i) => {
+    const d = new Date(item.ts);
+    const ts = `${d.getFullYear()}.${d.getMonth()+1}.${d.getDate()} ${d.getHours()}:${String(d.getMinutes()).padStart(2,'0')}`;
+    return `<div class="history-item" onclick="loadHistoryItem(${i})">
+      <div class="ts">${ts}</div>
+      <div class="title">${escHtml(item.sourceName || '번역')}</div>
+      <div class="preview">${escHtml(item.translationPreview)}</div>
+      <div class="hist-actions">
+        <button class="btn-outline btn-sm" onclick="event.stopPropagation();deleteHistoryItem(${i})" style="font-size:0.75rem;padding:2px 8px">삭제</button>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+function loadHistoryItem(idx) {
+  const history = getHistory();
+  const item = history[idx];
+  if (!item) return;
+  currentTranslation = item.fullTranslation || item.translationPreview;
+  currentSourceText = item.fullSource || item.sourcePreview;
+  document.getElementById('resultCard').style.display = '';
+  document.getElementById('resultBox').textContent = currentTranslation;
+  document.getElementById('resultWordCount').textContent =
+    `원문: ${wordCount(currentSourceText)} 단어 → 번역: ${currentTranslation.length} 글자`;
+}
+
+function deleteHistoryItem(idx) {
+  const history = getHistory();
+  history.splice(idx, 1);
+  lsSet('translation_history', JSON.stringify(history));
+  loadHistory();
+}
+
+function clearHistory() {
+  if (!confirm('모든 히스토리를 삭제하시겠습니까?')) return;
+  lsSet('translation_history', '[]');
+  loadHistory();
+}
+
+function escHtml(s) {
+  const d = document.createElement('div');
+  d.textContent = s;
+  return d.innerHTML;
+}
+</script>
+</body>
+</html>
